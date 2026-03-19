@@ -8,6 +8,8 @@ LobsterClaw lets you build, edit, and export lobster YAML workflows without writ
 [![Built with React](https://img.shields.io/badge/React-19-61dafb?logo=react)](https://react.dev/)
 [![Built with Vite](https://img.shields.io/badge/Vite-6-646cff?logo=vite)](https://vite.dev/)
 
+![LobsterClaw UI](docs/screenshot.png)
+
 ---
 
 ## What is lobster?
