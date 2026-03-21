@@ -97,17 +97,30 @@ export function getOrderedConnectedSteps(
   const edges = buildEdgesFromSteps(steps, explicitConnections);
   if (edges.length === 0) return [];
 
+  const knownIds = new Set(steps.map((s) => s.id));
   const stepMap = new Map(steps.map((s) => [s.id, s]));
   const next: Record<string, string> = {};
   const hasIncoming = new Set<string>();
   const connectedIds = new Set<string>();
 
   for (const e of edges) {
-    // One-in, one-out: last edge from a source wins (graph should already be clean)
     next[e.source] = e.target;
     hasIncoming.add(e.target);
     connectedIds.add(e.source);
     connectedIds.add(e.target);
+  }
+
+  // Explicit connections always override derived ones in the chain order.
+  // buildEdgesFromSteps deduplicates by pairKey so an explicit edge with the
+  // same source→target as a derived edge gets skipped. We re-apply them here
+  // so that derived edges from other fields (e.g. stdin on a downstream step)
+  // cannot silently overwrite the intended explicit ordering.
+  for (const c of explicitConnections) {
+    if (!knownIds.has(c.source) || !knownIds.has(c.target)) continue;
+    next[c.source] = c.target;
+    hasIncoming.add(c.target);
+    connectedIds.add(c.source);
+    connectedIds.add(c.target);
   }
 
   // Roots: connected but no incoming edge — start of a chain
@@ -149,6 +162,16 @@ export function computeLinearPositions(
     hasIncoming.add(e.target);
     connectedIds.add(e.source);
     connectedIds.add(e.target);
+  }
+
+  // Explicit connections override derived ones (same as getOrderedConnectedSteps)
+  const knownIds = new Set(steps.map((s) => s.id));
+  for (const c of explicitConnections) {
+    if (!knownIds.has(c.source) || !knownIds.has(c.target)) continue;
+    next[c.source] = c.target;
+    hasIncoming.add(c.target);
+    connectedIds.add(c.source);
+    connectedIds.add(c.target);
   }
 
   const roots = steps.filter((s) => connectedIds.has(s.id) && !hasIncoming.has(s.id));

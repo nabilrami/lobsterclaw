@@ -78,12 +78,18 @@ export const useWorkflowStore = create<WorkflowStore>((set) => {
     addStep: () =>
       set((s) => {
         const index = s.steps.length + 1;
-        const newStep: WorkflowStep = { id: `step_${index}`, command: '' };
-        const steps = [...s.steps, newStep];
 
         // Auto-connect from the last step with no outgoing edge
         const withOutgoing = getStepsWithOutgoingEdge(s.steps, s.explicitConnections);
         const lastUnconnected = [...s.steps].reverse().find((st) => !withOutgoing.has(st.id));
+
+        // Auto-set stdin so the derived edge is anchored immediately
+        const newStep: WorkflowStep = {
+          id: `step_${index}`,
+          command: '',
+          ...(lastUnconnected ? { stdin: `$${lastUnconnected.id}.stdout` } : {}),
+        };
+        const steps = [...s.steps, newStep];
 
         const explicitConnections = lastUnconnected
           ? [...s.explicitConnections, { source: lastUnconnected.id, target: newStep.id }]
@@ -184,6 +190,9 @@ export const useWorkflowStore = create<WorkflowStore>((set) => {
       set((s) => {
         if (wouldCreateCycle(s.steps, s.explicitConnections, source, target)) return s;
 
+        // Track which explicit incoming was replaced so we can update stdin
+        const oldExplicitIncoming = s.explicitConnections.find((c) => c.target === target);
+
         // Enforce one-in, one-out for explicit connections
         const explicitConnections = [
           ...s.explicitConnections.filter(
@@ -209,6 +218,18 @@ export const useWorkflowStore = create<WorkflowStore>((set) => {
           });
         }
 
+        // Auto-set stdin on the target step so lobster can pipe output correctly
+        steps = steps.map((step) => {
+          if (step.id !== target) return step;
+          const replacedStdin = oldExplicitIncoming
+            ? `$${oldExplicitIncoming.source}.stdout`
+            : undefined;
+          if (!step.stdin || step.stdin === replacedStdin) {
+            return { ...step, stdin: `$${source}.stdout` };
+          }
+          return step;
+        });
+
         // Re-arrange connected chain linearly
         const nodePositions = computeLinearPositions(steps, explicitConnections, s.nodePositions);
 
@@ -229,6 +250,12 @@ export const useWorkflowStore = create<WorkflowStore>((set) => {
         if (isExplicit) {
           explicitConnections = explicitConnections.filter(
             (c) => !(c.source === source && c.target === target),
+          );
+          // Clear stdin on target if it was auto-set from this connection
+          steps = s.steps.map((step) =>
+            step.id === target && step.stdin === `$${source}.stdout`
+              ? { ...step, stdin: undefined }
+              : step,
           );
         } else {
           // Remove the $source.ref reference from the target step's command

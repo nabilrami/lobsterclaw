@@ -3,6 +3,8 @@ import { Toolbar } from './components/toolbar/Toolbar';
 import { WorkflowCanvas } from './components/canvas/WorkflowCanvas';
 import { Sidebar } from './components/sidebar/Sidebar';
 import { YAMLPanel } from './components/yaml-panel/YAMLPanel';
+import { RunPanel } from './components/run/RunPanel';
+import { useWorkflowRunner } from './hooks/useWorkflowRunner';
 
 const MIN_PANEL = 180;
 const MAX_PANEL = 700;
@@ -57,10 +59,14 @@ export default function App() {
   const onSidebarHandleDown = useResizeHandle(sidebarWidth, setSidebarWidth, 'shrink-right');
   const onYamlHandleDown = useResizeHandle(yamlWidth, setYamlWidth, 'shrink-right');
 
+  const { runState, run, stop, dismiss } = useWorkflowRunner();
+  const isRunning = runState.status === 'running';
+  const showPanel = runState.status !== 'idle';
+
   return (
     <div className="flex flex-col h-screen bg-slate-950 overflow-hidden">
-      <Toolbar />
-      <div className="flex flex-1 overflow-hidden">
+      <Toolbar isRunning={isRunning} onRun={run} onStop={stop} />
+      <div className="flex flex-1 overflow-hidden min-h-0">
         {/* Canvas — takes remaining space */}
         <div className="flex-1 overflow-hidden min-w-[240px]">
           <WorkflowCanvas />
@@ -82,6 +88,16 @@ export default function App() {
           <YAMLPanel />
         </div>
       </div>
+
+      {/* Run output panel — slides in at the bottom */}
+      {showPanel && (
+        <RunPanel
+          status={runState.status as 'running' | 'done' | 'error'}
+          output={'output' in runState ? runState.output : undefined}
+          error={'message' in runState ? runState.message : undefined}
+          onDismiss={dismiss}
+        />
+      )}
     </div>
   );
 }

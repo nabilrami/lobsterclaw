@@ -14,7 +14,7 @@ RUN pnpm build
 
 # Serve
 FROM node:22-alpine
-RUN npm install -g serve
 COPY --from=builder /app/dist /app/dist
+COPY server.js /app/server.js
 EXPOSE 8080
-CMD ["serve", "-s", "/app/dist", "-l", "8080"]
+CMD ["node", "/app/server.js"]

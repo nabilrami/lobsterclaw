@@ -1,18 +1,19 @@
 import { useState, useEffect } from 'react';
 
-type Settings = {
-  openclawUrl: string;
-  openclawToken: string;
-};
+export type Settings = { agentId: string };
 
 const STORAGE_KEY = 'lobsterclaw_settings';
 
-function loadSettings(): Settings {
+export function loadSettings(): Settings {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      // Migrate from old agentSessionKey format (agent:main:main → main)
+      return { agentId: parsed.agentId || parsed.agentSessionKey?.split(':')[1] || 'main' };
+    }
   } catch {}
-  return { openclawUrl: 'http://localhost:18789', openclawToken: '' };
+  return { agentId: 'main' };
 }
 
 type Props = { onClose: () => void };
@@ -25,7 +26,6 @@ export function SettingsPanel({ onClose }: Props) {
     onClose();
   };
 
-  // Close on Escape
   useEffect(() => {
     const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     document.addEventListener('keydown', handler);
@@ -34,10 +34,8 @@ export function SettingsPanel({ onClose }: Props) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-end">
-      {/* Backdrop */}
       <div className="absolute inset-0 bg-black/50" onClick={onClose} />
 
-      {/* Drawer */}
       <div className="relative z-10 w-80 h-full bg-slate-900 border-l border-slate-700 flex flex-col shadow-2xl">
         <div className="flex items-center justify-between px-4 py-3 border-b border-slate-700">
           <h2 className="text-sm font-semibold text-slate-200">Settings</h2>
@@ -51,33 +49,19 @@ export function SettingsPanel({ onClose }: Props) {
 
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
           <div>
-            <h3 className="text-xs text-slate-400 uppercase tracking-wider mb-3">
-              openclaw Connection
-            </h3>
-            <p className="text-xs text-slate-500 mb-3">
-              Used in future versions to run workflows directly from the editor.
-            </p>
-
-            <label className="block mb-3">
-              <span className="text-xs text-slate-400 block mb-1">Server URL</span>
+            <h3 className="text-xs text-slate-400 uppercase tracking-wider mb-3">Run Settings</h3>
+            <label className="block">
+              <span className="text-xs text-slate-400 block mb-1">Agent ID</span>
               <input
                 type="text"
                 className="w-full bg-slate-700 border border-slate-600 rounded px-2 py-1.5 text-sm font-mono text-slate-200 focus:outline-none focus:border-cyan-500"
-                value={settings.openclawUrl}
-                onChange={(e) => setSettings((s) => ({ ...s, openclawUrl: e.target.value }))}
-                placeholder="http://localhost:18789"
+                value={settings.agentId}
+                onChange={(e) => setSettings((s) => ({ ...s, agentId: e.target.value }))}
+                placeholder="main"
               />
-            </label>
-
-            <label className="block">
-              <span className="text-xs text-slate-400 block mb-1">Auth Token</span>
-              <input
-                type="password"
-                className="w-full bg-slate-700 border border-slate-600 rounded px-2 py-1.5 text-sm font-mono text-slate-200 focus:outline-none focus:border-cyan-500"
-                value={settings.openclawToken}
-                onChange={(e) => setSettings((s) => ({ ...s, openclawToken: e.target.value }))}
-                placeholder="your-auth-token"
-              />
+              <span className="text-xs text-slate-500 mt-1 block">
+                The openclaw agent that receives and runs the workflow. Default: <code className="text-slate-400">main</code>
+              </span>
             </label>
           </div>
 
@@ -90,9 +74,7 @@ export function SettingsPanel({ onClose }: Props) {
               </a>{' '}
               workflows.
             </p>
-            <p className="text-xs text-slate-500 mt-2">
-              Open source — MIT license.
-            </p>
+            <p className="text-xs text-slate-500 mt-2">Open source — MIT license.</p>
           </div>
         </div>
 
