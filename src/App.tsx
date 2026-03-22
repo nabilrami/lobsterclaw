@@ -95,6 +95,7 @@ export default function App() {
           status={runState.status as 'running' | 'done' | 'error'}
           output={'output' in runState ? runState.output : undefined}
           error={'message' in runState ? runState.message : undefined}
+          warnings={'warnings' in runState ? runState.warnings : undefined}
           onDismiss={dismiss}
         />
       )}

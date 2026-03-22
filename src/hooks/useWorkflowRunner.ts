@@ -2,12 +2,15 @@ import { useState, useCallback } from 'react';
 import { useWorkflowStore } from '../store/workflowStore';
 import { serialize } from '../lib/yaml';
 import { loadSettings } from '../components/settings/SettingsPanel';
+import { lintWorkflow, type LintIssue } from '../lib/workflowLinter';
+
+export type { LintIssue };
 
 type RunState =
   | { status: 'idle' }
-  | { status: 'running' }
-  | { status: 'done'; output: string }
-  | { status: 'error'; message: string };
+  | { status: 'running'; warnings: LintIssue[] }
+  | { status: 'done'; output: string; warnings: LintIssue[] }
+  | { status: 'error'; message: string; warnings: LintIssue[] };
 
 const BRIDGE_URL = '/api';
 
@@ -40,8 +43,9 @@ export function useWorkflowRunner() {
     const yaml = serialize({ ...meta, steps: fixedSteps });
     const workflowName = meta.name ?? 'workflow';
     const agentId = loadSettings().agentId || 'main';
+    const warnings = lintWorkflow(fixedSteps);
 
-    setRunState({ status: 'running' });
+    setRunState({ status: 'running', warnings });
 
     try {
       const res = await fetch(`${BRIDGE_URL}/run`, {
@@ -55,16 +59,13 @@ export function useWorkflowRunner() {
       if (data.stopped) {
         setRunState({ status: 'idle' });
       } else if (data.error) {
-        setRunState({ status: 'error', message: data.error });
+        setRunState({ status: 'error', message: data.error, warnings });
       } else {
-        setRunState({ status: 'done', output: data.output ?? '' });
+        setRunState({ status: 'done', output: data.output ?? '', warnings });
       }
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      setRunState({
-        status: 'error',
-        message: msg,
-      });
+      setRunState({ status: 'error', message: msg, warnings });
     }
   }, [runState.status, meta, orderedConnectedSteps]);
 
